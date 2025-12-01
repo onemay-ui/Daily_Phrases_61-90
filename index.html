@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A1 生活短句闖關遊戲</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 設定字體為 Inter，並確保中文字體可讀性 */
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f0f4f8; /* 淺灰色背景 */
+        }
+        /* 自訂按鈕樣式 */
+        .btn-primary {
+            @apply bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 shadow-lg transform hover:scale-[1.02];
+        }
+        .btn-secondary {
+            @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-6 rounded-xl transition duration-300 shadow-md;
+        }
+        .option-button {
+            /* 調整手機版樣式：增大垂直內邊距(py-5)、移除底部間距(改由容器控制)並放大字體(text-lg) */
+            @apply w-full text-left bg-white text-gray-800 py-5 px-6 rounded-lg shadow-md border-2 border-gray-200 hover:border-blue-500 transition duration-150 transform hover:scale-[1.01] text-lg;
+        }
+        .option-button.correct {
+            @apply bg-green-100 border-green-500 text-green-700 font-semibold;
+        }
+        .option-button.incorrect {
+            @apply bg-red-100 border-red-500 text-red-700 font-semibold;
+        }
+        /* 載入中動畫 */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- 主容器 -->
+    <div id="app" class="w-full max-w-xl bg-white rounded-3xl shadow-2xl p-6 md:p-8">
+        <!-- 內容將由 JavaScript 動態渲染 -->
+    </div>
+
+    <!-- 錯誤訊息模態框 -->
+    <div id="errorModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50">
+        <div class="bg-red-500 text-white p-6 rounded-xl shadow-xl max-w-sm w-full">
+            <h3 class="text-xl font-bold mb-3">錯誤提示 (Error)</h3>
+            <p id="errorMessage"></p>
+            <button class="mt-4 bg-white text-red-500 py-2 px-4 rounded-lg font-semibold hover:bg-gray-100 transition" onclick="hideErrorModal()">關閉</button>
+        </div>
+    </div>
+
+    <script>
+        // --------------------------------------------------------
+        // 1. 數據定義 (Phrases Data)
+        // --------------------------------------------------------
+
+        const PHRASES = [
+            { id: 61, en: "I quit!", zh: "我不幹了！", context: "突然決定辭職或停止做某件事時的強烈表達。" },
+            { id: 62, en: "I see.", zh: "我明白了。", context: "表示理解對方所說的話或情況。" },
+            { id: 63, en: "I think so.", zh: "我也這麼認為。", context: "同意或贊同某人的觀點，但語氣較為緩和。" },
+            { id: 64, en: "I wasn't born yesterday.", zh: "我沒那麼好騙。", context: "表示自己很精明，不會輕易上當，通常帶有輕微的不悅或自信。" },
+            { id: 65, en: "I'll be back soon.", zh: "我馬上回來。", context: "告知某人自己會短時間離開，但很快就會返回。" },
+            { id: 66, en: "I'll be right there.", zh: "我馬上就到。", context: "告知某人自己正在前往的路上，或即將到達。" },
+            { id: 67, en: "I'll check it out.", zh: "我去查查看。", context: "承諾去調查、檢查或了解某個事物或情況。" },
+            { id: 68, en: "I'll see to it.", zh: "我會留意的。", context: "承諾會處理或確保某件事情會發生/被照顧到。" },
+            { id: 69, en: "I'll see you then.", zh: "到時候見。", context: "與某人約好未來某個時間見面時的告別語。" },
+            { id: 70, en: "I'll try my best.", zh: "我盡力而為。", context: "承諾會付出最大的努力去完成某事。" },
+            { id: 71, en: "I'm full.", zh: "我飽了。", context: "飯後表示已經吃飽。" },
+            { id: 72, en: "I'm home.", zh: "我回來了。", context: "回到家時對家人或室友的宣告。" },
+            { id: 73, en: "I'm in a hurry!", zh: "我在趕時間！", context: "表示自己很急迫，沒有多餘的時間。" },
+            { id: 74, en: "I'm lost.", zh: "我迷路了。", context: "在不熟悉的地方找不到方向。" },
+            { id: 75, en: "I'm on a diet.", zh: "我在節食。", context: "表示正在為了健康或減重而控制飲食。" },
+            { id: 76, en: "I'm on your side.", zh: "我全力支持你。", context: "表示支持、贊同某人或與某人站在同一陣線。" },
+            { id: 77, en: "I'm very proud of you.", zh: "我以你為榮。", context: "表示對某人的成就或行為感到非常驕傲。" },
+            { id: 78, en: "It doesn't make sense.", zh: "這沒有意義 (不合常理)。", context: "表示某個說法、行為或情況不合邏輯或不合理。" },
+            { id: 79, en: "It hurts.", zh: "(傷口) 疼。", context: "表示身體上的疼痛，可以指傷口、痠痛等。" },
+            { id: 80, en: "It really takes time.", zh: "這樣太耗時間了。", context: "強調某事需要花費很多時間，過程漫長。" },
+            { id: 81, en: "It seems all right.", zh: "看來沒問題。", context: "初步檢查後，認為某事或某物處於可接受或正常的狀態。" },
+            { id: 82, en: "It's a long story.", zh: "說來話長。", context: "表示某件事情的細節非常多，不適合簡短說明。" },
+            { id: 83, en: "It's been a long time!", zh: "好久不見！", context: "遇到許久未見的朋友或熟人時的招呼語。" },
+            { id: 84, en: "It's not the end of the world.", zh: "這不是世界末日。", context: "勸慰或安慰某人，表示情況並沒有想像中那麼嚴重。" },
+            { id: 85, en: "It's too good to be true!", zh: "好得難以置信！", context: "對於某件極好的消息或情況表示驚訝與懷疑。" },
+            { id: 86, en: "It's up to you.", zh: "由你決定。", context: "將決定權交給對方。" },
+            { id: 87, en: "Just a sec.", zh: "等一下。", context: "要求對方稍等片刻，\"sec\" 是 second (秒) 的縮寫。" },
+            { id: 88, en: "Just wait and see!", zh: "等著瞧！", context: "預言未來將會發生某事，或要求對方耐心等待結果。" },
+            { id: 89, en: "Keep in touch.", zh: "保持聯絡。", context: "告別時，提醒對方未來要持續聯繫。" },
+            { id: 90, en: "Keep it up!", zh: "堅持下去！", context: "鼓勵或讚美某人，表示要他們繼續保持目前的良好狀態或努力。" }
+        ];
+
+        // --------------------------------------------------------
+        // 2. 應用程式狀態管理 (Application State)
+        // --------------------------------------------------------
+
+        // 關卡設置：每 10 題一個關卡
+        const QUESTIONS_PER_LEVEL = 10;
+        const TOTAL_LEVELS = Math.ceil(PHRASES.length / QUESTIONS_PER_LEVEL);
+
+        let state = {
+            screen: 'home', // 'home', 'review', 'quiz', 'result'
+            currentLevel: 1, // 當前關卡 (1, 2, 3)
+            currentQuestionIndex: 0, // 當前問題在關卡中的索引 (0-9)
+            score: 0, // 當前關卡得分
+            levelPhrases: [], // 當前關卡的 10 個短句
+            quizOptions: [], // 當前問題的多選選項
+            isSpeaking: false, // 語音播放狀態
+            hasAnswered: false, // 是否已回答當前問題
+            lastAnswerCorrect: null, // 上一個答案是否正確
+        };
+
+        // --------------------------------------------------------
+        // 3. 輔助函式 (Utility Functions)
+        // --------------------------------------------------------
+
+        // 洗牌函式 (Fisher-Yates)
+        const shuffle = (array) => {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        };
+
+        // 顯示/隱藏錯誤模態框
+        const showErrorModal = (message) => {
+            document.getElementById('errorMessage').innerText = message;
+            document.getElementById('errorModal').classList.remove('hidden');
+        };
+
+        const hideErrorModal = () => {
+            document.getElementById('errorModal').classList.add('hidden');
+        };
+
+        // 準備關卡數據
+        const setupLevel = (level) => {
+            state.currentLevel = level;
+            state.currentQuestionIndex = 0;
+            state.score = 0;
+            const start = (level - 1) * QUESTIONS_PER_LEVEL;
+            state.levelPhrases = PHRASES.slice(start, start + QUESTIONS_PER_LEVEL);
+        };
+
+        // 準備多選選項
+        const generateOptions = (correctPhrase) => {
+            const allEnglishPhrases = PHRASES.map(p => p.en);
+            const distractors = allEnglishPhrases
+                .filter(p => p !== correctPhrase.en)
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 3); // 隨機選取 3 個干擾項
+
+            const options = [...distractors, correctPhrase.en];
+            state.quizOptions = shuffle(options).map(text => ({
+                text: text,
+                isCorrect: text === correctPhrase.en
+            }));
+        };
+        
+        // 輔助函式：轉義單引號，用於 HTML 屬性中的 JavaScript 字串參數
+        const escapeQuotes = (str) => {
+            // 將單引號替換為轉義後的單引號
+            return str.replace(/'/g, "\\'");
+        };
+
+        // 輔助函式：強制 Lucide 重新繪製圖示 (修復動態載入時圖示不顯示的問題)
+        const updateIcons = () => {
+            if (window.lucide && window.lucide.createIcons) {
+                window.lucide.createIcons();
+            }
+        };
+
+        // --------------------------------------------------------
+        // 4. 語音合成 (TTS API)
+        // --------------------------------------------------------
+
+        // 將 Base64 轉換為 ArrayBuffer
+        const base64ToArrayBuffer = (base64) => {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        };
+
+        // 將 PCM 數據轉換為 WAV 格式的 Blob
+        const pcmToWav = (pcm16, sampleRate) => {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+            const blockAlign = numChannels * (bitsPerSample / 8);
+            const pcmDataLength = pcm16.length * 2; // 16-bit PCM (2 bytes per sample)
+
+            const buffer = new ArrayBuffer(44 + pcmDataLength);
+            const view = new DataView(buffer);
+
+            // Helper function to write a string to the DataView
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            // RIFF chunk
+            writeString(0, 'RIFF'); // ChunkID
+            view.setUint32(4, 36 + pcmDataLength, true); // ChunkSize
+            writeString(8, 'WAVE'); // Format
+
+            // fmt chunk
+            writeString(12, 'fmt '); // Subchunk1ID
+            view.setUint32(16, 16, true); // Subchunk1Size (16 for PCM)
+            view.setUint16(20, 1, true); // AudioFormat (1 for PCM)
+            view.setUint16(22, numChannels, true); // NumChannels
+            view.setUint32(24, sampleRate, true); // SampleRate
+            view.setUint32(28, byteRate, true); // ByteRate
+            view.setUint16(32, blockAlign, true); // BlockAlign
+            view.setUint16(34, bitsPerSample, true); // BitsPerSample
+
+            // data chunk
+            writeString(36, 'data'); // Subchunk2ID
+            view.setUint32(40, pcmDataLength, true); // Subchunk2Size
+
+            // PCM data (Int16Array)
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++) {
+                view.setInt16(offset, pcm16[i], true);
+                offset += 2;
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        };
+
+
+        // TTS API 呼叫函式 (包含指數退避)
+        const speak = async (text, voiceName = "Kore", retryCount = 0) => {
+            if (state.isSpeaking) return;
+            state.isSpeaking = true;
+            render();
+
+            const loadingEl = document.getElementById('loadingIndicator');
+            if (loadingEl) loadingEl.innerHTML = '<span class="spinner"></span> 語音載入中...';
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: text }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: voiceName }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API response status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    if (!sampleRateMatch) throw new Error("Could not find sample rate in mimeType.");
+
+                    const sampleRate = parseInt(sampleRateMatch[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+
+                    const audio = new Audio(audioUrl);
+                    audio.play();
+                    audio.onended = () => {
+                        state.isSpeaking = false;
+                        render();
+                        URL.revokeObjectURL(audioUrl);
+                    };
+                } else {
+                    throw new Error("Invalid audio data structure or mime type received.");
+                }
+
+            } catch (error) {
+                console.error('TTS API error:', error);
+                if (retryCount < 3) {
+                    const delay = Math.pow(2, retryCount) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    await speak(text, voiceName, retryCount + 1); // Retry with exponential backoff
+                } else {
+                    showErrorModal(`語音合成失敗：${error.message} (已重試 3 次)`);
+                    state.isSpeaking = false;
+                    render();
+                }
+            } finally {
+                if (loadingEl) loadingEl.innerHTML = ''; // 清除載入指示器
+            }
+        };
+
+        // --------------------------------------------------------
+        // 5. 遊戲邏輯 (Game Logic)
+        // --------------------------------------------------------
+
+        // 處理選擇答案
+        const handleAnswer = (selectedText) => {
+            if (state.hasAnswered) return; // 防止重複點擊
+
+            const currentPhrase = state.levelPhrases[state.currentQuestionIndex];
+            state.hasAnswered = true;
+
+            const isCorrect = selectedText === currentPhrase.en;
+            state.lastAnswerCorrect = isCorrect;
+
+            if (isCorrect) {
+                state.score++;
+            }
+
+            // 標記正確答案和使用者選擇
+            const optionsEl = document.getElementById('quizOptions');
+            const buttons = optionsEl.querySelectorAll('button');
+            buttons.forEach(button => {
+                const buttonText = button.getAttribute('data-text');
+                button.disabled = true; // 鎖定所有按鈕
+
+                if (buttonText === currentPhrase.en) {
+                    button.classList.add('correct');
+                    // 使用 data-lucide 屬性
+                    button.innerHTML = `<span class="mr-2" data-lucide="check-circle" style="width: 20px; height: 20px; display: inline-block;"></span> ${buttonText}`;
+                } else if (buttonText === selectedText) {
+                    button.classList.add('incorrect');
+                    // 使用 data-lucide 屬性
+                    button.innerHTML = `<span class="mr-2" data-lucide="x-circle" style="width: 20px; height: 20px; display: inline-block;"></span> ${buttonText}`;
+                }
+            });
+            
+            // 立即更新按鈕上的圖示
+            updateIcons();
+
+            // 延遲後進入下一題或結算
+            setTimeout(nextQuestion, 1500);
+        };
+
+        // 進入下一題
+        const nextQuestion = () => {
+            state.currentQuestionIndex++;
+            state.hasAnswered = false;
+            state.lastAnswerCorrect = null;
+
+            if (state.currentQuestionIndex < QUESTIONS_PER_LEVEL) {
+                render(); // 進入下一題
+            } else {
+                state.screen = 'result'; // 關卡結束
+                render();
+            }
+        };
+
+        // 進入下一個關卡
+        const nextLevel = () => {
+            if (state.currentLevel < TOTAL_LEVELS) {
+                setupLevel(state.currentLevel + 1);
+                state.screen = 'review';
+            } else {
+                state.screen = 'home'; // 全部完成，回到首頁
+                showErrorModal('恭喜！您已完成所有關卡！');
+            }
+            render();
+        };
+
+        // 重新開始當前關卡
+        const restartLevel = () => {
+            setupLevel(state.currentLevel); // 重新設定當前關卡數據
+            state.screen = 'review';
+            render();
+        };
+
+        // --------------------------------------------------------
+        // 6. 渲染函式 (Render Functions)
+        // --------------------------------------------------------
+
+        const appEl = document.getElementById('app');
+
+        // 渲染首頁
+        const renderHome = () => {
+            appEl.innerHTML = `
+                <div class="text-center space-y-6 py-12">
+                    <h1 class="text-4xl font-extrabold text-blue-600">生活短句闖關遊戲</h1>
+                    <p class="text-xl text-gray-600">適合 A1 初級程度：掌握 61-90 號實用短句</p>
+                    <div class="space-y-4 pt-4">
+                        <button class="btn-primary w-full" onclick="startLevel(1)">
+                            開始挑戰 第 ${state.currentLevel} 關
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-500 mt-6">共 ${TOTAL_LEVELS} 個關卡，每關 10 題，滿分 10 分。</p>
+                </div>
+            `;
+            updateIcons();
+        };
+
+        // 渲染複習頁面
+        const renderReview = () => {
+            const levelStart = (state.currentLevel - 1) * QUESTIONS_PER_LEVEL + 61; // 計算起始編號
+            const levelEnd = levelStart + QUESTIONS_PER_LEVEL - 1;
+
+            appEl.innerHTML = `
+                <div class="space-y-6">
+                    <h2 class="text-3xl font-bold text-blue-600 border-b pb-2">第 ${state.currentLevel} 關複習 (${levelStart} - ${levelEnd} 號)</h2>
+                    <p class="text-gray-600">請仔細複習以下 ${QUESTIONS_PER_LEVEL} 個短句及其情境，稍後將進行測驗。</p>
+
+                    <div class="max-h-96 overflow-y-auto pr-2 bg-gray-50 p-4 rounded-xl shadow-inner">
+                        ${state.levelPhrases.map((phrase, index) => `
+                            <div class="flex items-start justify-between p-3 mb-3 bg-white rounded-lg shadow-sm border border-gray-100">
+                                <div class="flex-grow">
+                                    <p class="font-semibold text-lg text-gray-800">${index + 1}. ${phrase.en}</p>
+                                    <p class="text-sm text-blue-500 mt-1">中文: ${phrase.zh}</p>
+                                    <p class="text-xs text-gray-500 italic mt-0.5">情境: ${phrase.context}</p>
+                                </div>
+                                <button class="ml-4 p-2 rounded-full text-blue-600 hover:bg-blue-100 transition disabled:opacity-50"
+                                        onclick="speak('${escapeQuotes(phrase.en)}')"
+                                        title="聽語音"
+                                        ${state.isSpeaking ? 'disabled' : ''}>
+                                    <i data-lucide="volume-2" class="w-6 h-6"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex justify-between pt-4">
+                        <button class="btn-secondary" onclick="state.screen = 'home'; render();">
+                            <i data-lucide="home" class="w-5 h-5 inline-block mr-1"></i> 回首頁
+                        </button>
+                        <button class="btn-primary" onclick="state.screen = 'quiz'; render();">
+                            開始測驗 <i data-lucide="play" class="w-5 h-5 inline-block ml-1"></i>
+                        </button>
+                    </div>
+                    <div id="loadingIndicator" class="text-center text-sm text-blue-500 mt-2"></div>
+                </div>
+            `;
+            updateIcons();
+        };
+
+        // 渲染測驗頁面
+        const renderQuiz = () => {
+            const currentPhrase = state.levelPhrases[state.currentQuestionIndex];
+            if (!currentPhrase) {
+                state.screen = 'result'; // 應急處理，防止越界
+                return render();
+            }
+            generateOptions(currentPhrase);
+
+            const progress = state.currentQuestionIndex + 1;
+            const total = QUESTIONS_PER_LEVEL;
+            const progressWidth = (progress / total) * 100;
+
+            appEl.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex justify-between items-center border-b pb-4">
+                        <h2 class="text-2xl font-bold text-gray-800">第 ${state.currentLevel} 關: 第 ${progress} / ${total} 題</h2>
+                        <span class="text-xl font-semibold text-green-600">得分: ${state.score}</span>
+                    </div>
+
+                    <!-- 進度條 -->
+                    <div class="h-2 bg-gray-200 rounded-full">
+                        <div class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: ${progressWidth}%;"></div>
+                    </div>
+
+                    <!-- 題目區塊 -->
+                    <div class="bg-blue-50 p-6 rounded-xl shadow-lg border-l-4 border-blue-600">
+                        <p class="text-lg font-bold text-blue-800 mb-2">請選出與以下中文意思最相符的英文短句：</p>
+                        <p class="text-3xl font-extrabold text-blue-900">${currentPhrase.zh}</p>
+                        <p class="text-base text-gray-600 italic mt-2">(${currentPhrase.context})</p>
+                        <button class="mt-4 p-2 rounded-full text-blue-600 hover:bg-blue-200 transition disabled:opacity-50"
+                                onclick="speak('${escapeQuotes(currentPhrase.en)}')"
+                                title="聽英文發音提示"
+                                ${state.isSpeaking || state.hasAnswered ? 'disabled' : ''}>
+                                <i data-lucide="volume-2" class="w-6 h-6 inline-block mr-1"></i> 聽提示
+                        </button>
+                    </div>
+                    <div id="loadingIndicator" class="text-center text-sm text-blue-500 mt-2"></div>
+
+                    <!-- 選項區塊 (間距調整為 space-y-4) -->
+                    <div id="quizOptions" class="space-y-4 pt-4">
+                        ${state.quizOptions.map(option => `
+                            <button class="option-button ${state.hasAnswered ? 'disabled' : ''}"
+                                    data-text="${option.text}"
+                                    onclick="handleAnswer('${escapeQuotes(option.text)}')"
+                                    ${state.hasAnswered ? 'disabled' : ''}>
+                                ${option.text}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                </div>
+            `;
+            updateIcons();
+        };
+
+        // 渲染結果頁面
+        const renderResult = () => {
+            const isPerfect = state.score === QUESTIONS_PER_LEVEL;
+            const icon = isPerfect ? 'trophy' : 'frown';
+            const message = isPerfect ? '太棒了！滿分通過！' : `表現不錯！再接再厲！`;
+            const color = isPerfect ? 'text-yellow-500' : 'text-orange-500';
+
+            appEl.innerHTML = `
+                <div class="text-center space-y-6 py-12">
+                    <div class="${color} mx-auto mb-4" style="width: 80px; height: 80px;">
+                        <i data-lucide="${icon}" class="w-full h-full"></i>
+                    </div>
+                    <h2 class="text-3xl font-extrabold text-gray-800">關卡結果</h2>
+                    <p class="text-xl font-semibold">您在第 ${state.currentLevel} 關的得分是：</p>
+                    <p class="text-6xl font-black ${color}">${state.score} / ${QUESTIONS_PER_LEVEL}</p>
+                    <p class="text-2xl text-gray-700">${message}</p>
+
+                    <div class="space-y-3 pt-6">
+                        <button class="btn-primary w-full" onclick="nextLevel()">
+                            ${state.currentLevel < TOTAL_LEVELS ? `挑戰 第 ${state.currentLevel + 1} 關` : '完成所有關卡 / 回首頁'}
+                            <i data-lucide="arrow-right" class="w-5 h-5 inline-block ml-2"></i>
+                        </button>
+                        <button class="btn-secondary w-full" onclick="restartLevel()">
+                            <i data-lucide="repeat" class="w-5 h-5 inline-block mr-2"></i> 重新複習並測驗
+                        </button>
+                        <button class="btn-secondary w-full" onclick="state.screen = 'home'; render();">
+                            <i data-lucide="home" class="w-5 h-5 inline-block mr-2"></i> 回到首頁
+                        </button>
+                    </div>
+                </div>
+            `;
+            updateIcons();
+        };
+
+        // 主要渲染函式 (根據 state.screen 決定顯示內容)
+        const render = () => {
+            switch (state.screen) {
+                case 'review':
+                    renderReview();
+                    break;
+                case 'quiz':
+                    renderQuiz();
+                    break;
+                case 'result':
+                    renderResult();
+                    break;
+                case 'home':
+                default:
+                    renderHome();
+                    break;
+            }
+        };
+
+        // 啟動關卡 (從首頁進入時呼叫)
+        const startLevel = (level) => {
+            setupLevel(level);
+            state.screen = 'review';
+            render();
+        };
+
+        // 應用程式啟動
+        window.onload = () => {
+            setupLevel(1); // 預設從第一關開始
+            render();
+        };
+    </script>
+</body>
+</html>
